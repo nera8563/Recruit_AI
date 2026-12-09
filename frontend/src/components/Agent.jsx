@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useConversation } from "@11labs/react";
 import { toast } from "sonner";
 import api from "../api/axios";
@@ -11,6 +11,10 @@ const CallStatus = {
   FINISHED: "FINISHED",
 };
 
+
+const END_COMMAND =
+  /\b(end|stop|finish|terminate|quit|close|cancel|exit)\s+(?:(?:the|this|my|our|it|now|please|right now|mock)\s+){0,3}(interview|call|session|conversation)\b|\b(interview|call)\s+(band|khatam|khatm)\b/i;
+
 const Agent = ({ userName }) => {
   const [callStatus, setCallStatus] = useState(CallStatus.INACTIVE);
   const [conversationHistory, setConversationHistory] = useState([]);
@@ -20,9 +24,19 @@ const Agent = ({ userName }) => {
   // transcript kept when evaluation failed, so the interview is never lost and can be retried
   const [pendingHistory, setPendingHistory] = useState(null);
 
+  // Refs so the voice callbacks (created once) always see the latest values.
+  const historyRef = useRef([]);
+  const activeRef = useRef(false); // true while a call is running
+  const endingRef = useRef(false); // true once an end has started, so it only runs once
+  const endCallRef = useRef(() => {});
+
   const conversation = useConversation({
     onConnect: () => console.log("✅ Connected to ElevenLabs agent"),
-    onDisconnect: () => console.log("🛑 Disconnected from agent"),
+    onDisconnect: () => {
+      console.log("🛑 Disconnected from agent");
+      // The agent ended the call itself (for example its end_call tool): finish and evaluate normally.
+      if (activeRef.current && !endingRef.current) endCallRef.current();
+    },
     onMessage: (incoming) => {
       console.log("📩 Message received:", incoming);
 
@@ -33,7 +47,17 @@ const Agent = ({ userName }) => {
           timestamp: new Date().toISOString(),
         };
 
-        setConversationHistory((prev) => [...prev, transformedMessage]);
+        // "End the interview" said out loud: do not store the command as an answer, just finish.
+        if (transformedMessage.role === "user" && END_COMMAND.test(incoming.message)) {
+          if (!endingRef.current) {
+            toast.info("Ending the interview...");
+            endCallRef.current();
+          }
+          return;
+        }
+
+        historyRef.current = [...historyRef.current, transformedMessage];
+        setConversationHistory(historyRef.current);
       }
     },
     onError: (error) => {
@@ -48,19 +72,31 @@ const Agent = ({ userName }) => {
     try {
       await navigator.mediaDevices.getUserMedia({ audio: true });
 
+      historyRef.current = [];
+      endingRef.current = false;
       setConversationHistory([]);
       setPendingHistory(null);
       setCallStatus(CallStatus.ACTIVE);
+      activeRef.current = true;
       setShowFeedback(false);
       setFeedbackResult(null);
 
       const sessionId = await conversation.startSession({
         agentId: import.meta.env.VITE_AI_AGENT_ID,
+        // Optional: if you add a client tool named "end_interview" to the agent in the ElevenLabs dashboard,
+        // the agent itself can end the interview when the candidate asks.
+        clientTools: {
+          end_interview: () => {
+            if (!endingRef.current) endCallRef.current();
+            return "Interview ended.";
+          },
+        },
       });
 
       console.log("🎤 Conversation started with ID:", sessionId);
     } catch (error) {
       console.error("🚫 Failed to start conversation:", error);
+      activeRef.current = false;
       setCallStatus(CallStatus.INACTIVE);
       toast.error(
         error?.name === "NotAllowedError"
@@ -87,6 +123,9 @@ const Agent = ({ userName }) => {
   }, []);
 
   const handleEndCall = useCallback(async () => {
+    if (endingRef.current) return;
+    endingRef.current = true;
+    activeRef.current = false;
     try {
       await conversation.endSession();
     } catch (error) {
@@ -94,12 +133,14 @@ const Agent = ({ userName }) => {
     }
     setCallStatus(CallStatus.INACTIVE);
 
-    if (conversationHistory.filter((m) => m.role === "user").length === 0) {
+    const history = historyRef.current;
+    if (history.filter((m) => m.role === "user").length === 0) {
       toast.info("No answers were captured, so there is nothing to evaluate. Check your microphone and try again.");
       return;
     }
-    await evaluate(conversationHistory);
-  }, [conversation, conversationHistory, evaluate]);
+    await evaluate(history);
+  }, [conversation, evaluate]);
+  endCallRef.current = handleEndCall;
 
   if (showFeedback && feedbackResult) {
     return (
@@ -110,6 +151,7 @@ const Agent = ({ userName }) => {
           setFeedbackResult(null);
           setShowFeedback(false);
           setCallStatus(CallStatus.INACTIVE);
+          historyRef.current = [];
           setConversationHistory([]);
           setPendingHistory(null);
         }}

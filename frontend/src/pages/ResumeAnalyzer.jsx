@@ -75,6 +75,28 @@ const ResumeAnalyzer = () => {
                 </div>
               </Card>
 
+              {result.roleMatch && (
+                <Card>
+                  <div className="flex items-center justify-between gap-4 mb-3">
+                    <h3 className="text-lg font-semibold text-fg">Fit for {result.roleMatch.role}</h3>
+                    <span className={`text-2xl font-bold ${scoreTone(result.roleMatch.fit)}`}>{result.roleMatch.fit}%</span>
+                  </div>
+                  <p className="text-xs uppercase tracking-wide text-muted mb-2">You have</p>
+                  <div className="flex flex-wrap gap-2 mb-4">
+                    {result.roleMatch.matchedSkills.length === 0 && <span className="text-sm text-muted">None of the key skills were found.</span>}
+                    {result.roleMatch.matchedSkills.map((s) => <Chip key={s} tone="good">{s}</Chip>)}
+                  </div>
+                  {result.roleMatch.missingSkills.length > 0 && (
+                    <>
+                      <p className="text-xs uppercase tracking-wide text-muted mb-2">Missing for this role</p>
+                      <div className="flex flex-wrap gap-2">
+                        {result.roleMatch.missingSkills.map((s) => <Chip key={s} tone="bad">{s}</Chip>)}
+                      </div>
+                    </>
+                  )}
+                </Card>
+              )}
+
               {result.summary && (
                 <Card>
                   <h3 className="text-lg font-semibold text-fg mb-2">AI summary</h3>

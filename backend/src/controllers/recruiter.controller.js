@@ -238,7 +238,9 @@ export const scheduleInterview = asyncHandler(async (req, res) => {
   const { date, time } = req.body;
   if (!isDate(date) || !isTime(time)) throw new ApiError("Please choose a valid date and time.");
   const mode = oneOf(req.body.mode, "Mode", INTERVIEW_MODES, "Online");
-  const link = str(req.body.link, "Meeting link / location", { required: true, max: 500 });
+  let link = str(req.body.link, "Meeting link / location", { required: true, max: 500 });
+  // "meet.google.com/abc" -> "https://meet.google.com/abc" so the candidate gets a clickable link.
+  if (mode === "Online" && !/^[a-z][a-z0-9+.-]*:/i.test(link) && /^[^\s/]+\.[a-z]{2,}(\/\S*)?$/i.test(link)) link = `https://${link}`;
   if (/^\s*(javascript|data|vbscript|file):/i.test(link)) throw new ApiError("Meeting link must be a normal web link or an address.");
   const notes = str(req.body.notes, "Notes", { max: 1000 });
 
@@ -302,7 +304,7 @@ export const recruiterStats = asyncHandler(async (req, res) => {
   const all = apps.filter((a) => a.student).map((a) => ({ ...toApplicant(a, jobById[a.job.toString()]), jobTitle: jobById[a.job.toString()].title }));
 
   const byStatus = STATUSES.map((name) => ({ name, value: all.filter((a) => a.status === name).length }));
-  const upcoming = await Interview.countDocuments({ recruiter: req.user._id, status: "Scheduled", date: { $gte: today() } });
+  const upcoming = await Interview.countDocuments({ recruiter: req.user._id, status: "Scheduled", $or: [{ date: { $gt: today() } }, { date: today(), time: { $gte: nowTime() } }] });
 
   res.json({
     totalJobs: jobs.length,

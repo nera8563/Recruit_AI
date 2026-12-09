@@ -95,6 +95,60 @@ const ruleAnalyze = (text) => {
   return { score, words, sections, detectedSkills, strengths: strengths.slice(0, 6), improvements: improvements.slice(0, 7), stats: { numbers, actionVerbs: verbs.length } };
 };
 
+// ---------- role-aware scoring ----------
+// The skills a recruiter expects for common roles. The target role typed by the student is matched against these.
+const ROLE_PROFILES = [
+  { name: "Full Stack Developer", test: /full\s?-?stack|mern|mean/i, skills: ["React", "Node.js", "Express", "MongoDB", "JavaScript", "REST", "Git", "SQL"] },
+  { name: "Frontend Developer", test: /front\s?-?end|react|angular|vue|ui developer|web developer|web designer/i, skills: ["HTML", "CSS3", "JavaScript", "React", "TypeScript", "Tailwind", "Git"] },
+  { name: "Backend Developer", test: /back\s?-?end|node|server|api|express/i, skills: ["Node.js", "Express", "MongoDB", "SQL", "REST", "Git", "Docker", "AWS"] },
+  { name: "Data Analyst", test: /data\s?analy|business\s?analy|bi\b|analyst/i, skills: ["SQL", "Excel", "Python", "Power BI", "Tableau", "Statistics", "Pandas"] },
+  { name: "Data Scientist / ML Engineer", test: /data\s?scien|machine\s?learning|\bml\b|\bai\b|deep\s?learning/i, skills: ["Python", "Machine Learning", "Statistics", "Pandas", "SQL"] },
+  { name: "DevOps / Cloud Engineer", test: /devops|cloud|sre|infrastructure/i, skills: ["Docker", "Kubernetes", "CI/CD", "Linux", "AWS", "Git"] },
+  { name: "UI/UX Designer", test: /ui\s?\/?\s?ux|\bux\b|designer|design/i, skills: ["Figma", "UI/UX", "Prototyping", "CSS3"] },
+  { name: "Java Developer", test: /\bjava\b|spring/i, skills: ["Java", "SQL", "MySQL", "REST", "Git"] },
+  { name: "Python Developer", test: /python|django|flask/i, skills: ["Python", "Django", "Flask", "SQL", "REST", "Git"] },
+];
+
+export const roleProfileFor = (role = "") => {
+  const r = String(role).trim();
+  return r ? ROLE_PROFILES.find((p) => p.test.test(r)) || null : null;
+};
+
+// Adjusts a generic analysis for the role the student is aiming at, so changing the role changes the result.
+const applyRole = (result, targetRole) => {
+  const role = String(targetRole || "").trim();
+  if (!role) return result;
+  const profile = roleProfileFor(role);
+  if (!profile) {
+    return {
+      ...result,
+      targetRole: role,
+      roleMatch: null,
+      improvements: [`We have no skill checklist for "${role}" yet, so this score is a general one. Try a role like Backend Developer, Frontend Developer or Data Analyst.`, ...result.improvements].slice(0, 7),
+    };
+  }
+  const have = skillKeys(result.detectedSkills);
+  const matched = profile.skills.filter((k) => have.has(skillKey(k)));
+  const missing = profile.skills.filter((k) => !have.has(skillKey(k)));
+  const fit = Math.round((matched.length / profile.skills.length) * 100);
+
+  const strengths = [...result.strengths];
+  const improvements = [...result.improvements];
+  if (fit >= 70) strengths.unshift(`Strong fit for ${role}: you list ${matched.length} of ${profile.skills.length} key skills (${matched.join(", ")}).`);
+  else if (matched.length) strengths.unshift(`You already have ${matched.length} of ${profile.skills.length} key skills for ${role}: ${matched.join(", ")}.`);
+  if (missing.length) improvements.unshift(`For ${role}, employers also look for: ${missing.join(", ")}. Add them if you have used them, or learn and build a project with them.`);
+  if (fit < 50) improvements.unshift(`Your resume is mostly aimed at a different role. Rewrite your summary and projects to show ${role} work.`);
+
+  return {
+    ...result,
+    targetRole: role,
+    roleMatch: { role: profile.name, fit, matchedSkills: matched, missingSkills: missing },
+    score: Math.round(result.score * 0.6 + fit * 0.4),
+    strengths: strengths.slice(0, 7),
+    improvements: improvements.slice(0, 8),
+  };
+};
+
 export const analyzeResume = async (text, targetRole = "") => {
   const base = ruleAnalyze(text);
   const ai = await askJSON(`You are an expert technical recruiter and ATS reviewer for Indian campus placements.
@@ -104,10 +158,10 @@ Return ONLY JSON: {"score": 0-100, "summary": "2 sentences", "strengths": ["max 
 
 RESUME:
 ${data(text.slice(0, 12000))}`);
-  if (!ai) return { ...base, source: "rules" };
+  if (!ai) return applyRole({ ...base, source: "rules" }, targetRole);
 
   const skills = [...new Set([...base.detectedSkills, ...strList(ai.skills, 30)])];
-  return {
+  return applyRole({
     ...base,
     score: Math.round(clamp(ai.score) * 0.7 + base.score * 0.3),
     summary: typeof ai.summary === "string" ? ai.summary : "",
@@ -115,7 +169,7 @@ ${data(text.slice(0, 12000))}`);
     strengths: strList(ai.strengths, 6).length ? strList(ai.strengths, 6) : base.strengths,
     improvements: strList(ai.improvements, 7).length ? strList(ai.improvements, 7) : base.improvements,
     source: "ai",
-  };
+  }, targetRole);
 };
 
 // ---------- 2. Career suggestions ----------

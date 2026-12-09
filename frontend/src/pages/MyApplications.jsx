@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import api from "../api/axios";
 import { Button } from "../components/Button";
+import ConfirmDialog from "../components/ConfirmDialog";
+import StatusBadge from "../components/StatusBadge";
 
 const statusStyles = {
   Applied: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30",
@@ -25,6 +27,7 @@ const MyApplications = () => {
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("All");
+  const [withdrawing, setWithdrawing] = useState(null); // the application being withdrawn
 
   const fetchApplications = async () => {
     try {
@@ -46,7 +49,6 @@ const MyApplications = () => {
   }, []);
 
   const handleWithdraw = async (id) => {
-    if (!window.confirm("Withdraw this application?")) return;
     try {
       await api.post(`/jobs/${id}/withdraw`);
       toast.success("Application withdrawn.");
@@ -158,7 +160,7 @@ const MyApplications = () => {
                 </Link>
                 {app.status !== "Selected" && (
                   <button
-                    onClick={() => handleWithdraw(app.id)}
+                    onClick={() => setWithdrawing(app)}
                     className="text-sm text-destructive-100 hover:underline cursor-pointer"
                   >
                     Withdraw
@@ -169,6 +171,25 @@ const MyApplications = () => {
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={!!withdrawing}
+        title="Withdraw application?"
+        message={
+          withdrawing && (
+            <>
+              <p className="text-fg font-medium">{withdrawing.title}</p>
+              <p>{withdrawing.company} • {withdrawing.location} • {withdrawing.type}</p>
+              <p className="mt-3">Current status: <StatusBadge status={withdrawing.status} /></p>
+              <p className="mt-3">Any interview scheduled for this job will be cancelled too.</p>
+            </>
+          )
+        }
+        confirmText="Yes, withdraw"
+        cancelText="Keep application"
+        onConfirm={() => handleWithdraw(withdrawing.id)}
+        onClose={() => setWithdrawing(null)}
+      />
     </div>
   );
 };

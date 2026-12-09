@@ -5,7 +5,7 @@ import Interview from "../models/Interview.js";
 import Feedback from "../models/Feedback.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
-import { matchJob, today } from "../utils/match.js";
+import { matchJob, today, nowTime } from "../utils/match.js";
 import { uploadBuffer, deleteResume, resumeFetchUrl } from "../utils/cloudinary.js";
 import { publicJob, resumeInfo } from "../utils/serialize.js";
 import { str, score, list } from "../utils/validate.js";
@@ -29,12 +29,11 @@ const profileOut = (user) => {
     cgpa: p.cgpa || "",
     skills: p.skills || "",
     bio: p.bio || "",
-    resume: resumeInfo(p.resume), // name + size only: the file itself is served by /profile/resume/download
+    resume: resumeInfo(p.resume),
   };
 };
 
-// ===== profile =====
-// GET /api/profile
+
 export const getProfile = (req, res) => {
   const u = req.user;
   if (u.role !== "student") return res.json({ profile: { name: u.name, email: u.email } });
@@ -83,7 +82,6 @@ export const saveProfile = asyncHandler(async (req, res) => {
   res.json({ message: "Profile saved.", profile: profileOut(user) });
 });
 
-// GET /api/profile/resume/download
 export const downloadMyResume = asyncHandler(async (req, res) => {
   const r = req.user.profile?.resume;
   if (!r?.url) throw new ApiError("No resume uploaded.", 404);
@@ -181,7 +179,7 @@ export const studentStats = asyncHandler(async (req, res) => {
     .sort((a, b) => b.matchScore - a.matchScore)
     .slice(0, 3);
 
-  const upcoming = await Interview.find({ student: user._id, status: "Scheduled", date: { $gte: today() } }).sort({ date: 1, time: 1 }).limit(3);
+  const upcoming = await Interview.find({ student: user._id, status: "Scheduled", $or: [{ date: { $gt: today() } }, { date: today(), time: { $gte: nowTime() } }] }).sort({ date: 1, time: 1 }).limit(3);
 
   res.json({
     applied: mine.length,
@@ -198,7 +196,32 @@ export const studentStats = asyncHandler(async (req, res) => {
 
 
 export const myInterviews = asyncHandler(async (req, res) => {
-  const interviews = await Interview.find({ student: req.user._id }).sort({ date: -1, time: -1 });
+  const docs = await Interview.find({ student: req.user._id })
+    .sort({ date: -1, time: -1 })
+    .populate("recruiter", "name email company companyProfile profile.phone")
+    .populate("jobId", "title location type salary logo");
+  // Only the public company / recruiter details a candidate needs for their own interview.
+  const interviews = docs.map((d) => {
+    const o = d.toJSON();
+    o.expired = d.status === "Scheduled" && (d.date < today() || (d.date === today() && d.time < nowTime()));
+    const r = d.recruiter && d.recruiter.name ? d.recruiter : null;
+    const j = d.jobId && d.jobId.title ? d.jobId : null;
+    const c = r?.companyProfile || {};
+    o.recruiter = r?.id || o.recruiter?.toString?.() || null;
+    o.jobId = j?.id || null;
+    o.recruiterInfo = { name: r?.name || o.recruiterName, email: r?.email || o.recruiterEmail, phone: r?.profile?.phone || "" };
+    o.companyInfo = {
+      name: c.name || r?.company || o.company,
+      logo: c.logo || j?.logo || "",
+      website: c.website || "",
+      industry: c.industry || "",
+      size: c.size || "",
+      location: c.location || "",
+      about: c.about || "",
+    };
+    o.jobInfo = j ? { title: j.title, location: j.location, type: j.type, salary: j.salary } : { title: o.jobTitle };
+    return o;
+  });
   res.json({ interviews });
 });
 

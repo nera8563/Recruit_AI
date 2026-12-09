@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import api from "../api/axios";
 import { Button } from "../components/Button";
 import StatusBadge from "../components/StatusBadge";
+import { toWebUrl } from "./StudentInterviews";
 import { Card, Empty, Page, Spinner, btnDanger, btnGhost, btnPrimary } from "../components/ui";
 
 const FILTERS = ["All", "Scheduled", "Completed", "Cancelled"];
@@ -57,7 +58,9 @@ const RecruiterInterviews = () => {
                 </Link>
                 <p className="text-sm text-muted">{i.jobTitle}</p>
                 <p className="text-sm text-fg mt-2">{i.date} at {i.time}, {i.mode}</p>
-                <p className="text-xs text-muted mt-1 break-all">{i.link}</p>
+                <p className="text-xs text-muted mt-1 break-all">
+                  {toWebUrl(i.link) ? <a href={toWebUrl(i.link)} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">{i.link}</a> : i.link}
+                </p>
               </div>
               <div className="flex items-center gap-3 flex-wrap">
                 <StatusBadge status={i.status} />
