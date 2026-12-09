@@ -156,12 +156,14 @@ const MyApplications = () => {
                 >
                   View
                 </Link>
-                <button
-                  onClick={() => handleWithdraw(app.id)}
-                  className="text-sm text-destructive-100 hover:underline cursor-pointer"
-                >
-                  Withdraw
-                </button>
+                {app.status !== "Selected" && (
+                  <button
+                    onClick={() => handleWithdraw(app.id)}
+                    className="text-sm text-destructive-100 hover:underline cursor-pointer"
+                  >
+                    Withdraw
+                  </button>
+                )}
               </div>
             </div>
           ))}

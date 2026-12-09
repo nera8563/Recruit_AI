@@ -8,24 +8,16 @@ const scoreTone = (s) => (s >= 75 ? "text-green-600 dark:text-green-400" : s >= 
 
 const ResumeAnalyzer = () => {
   const [text, setText] = useState("");
+  const [targetRole, setTargetRole] = useState("");
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  const handleFile = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!file.name.toLowerCase().endsWith(".txt")) {
-      toast.info("For now, upload a .txt file or paste your resume text. PDF reading arrives with the backend.");
-      return;
-    }
-    setText(await file.text());
-  };
-
-  const analyze = async () => {
+  const run = async (body) => {
     setLoading(true);
     try {
-      const res = await api.post("/ai/resume-analyze", { text });
+      const res = await api.post("/ai/resume-analyze", body);
       setResult(res.data);
+      if (res.data.text) setText(res.data.text);
     } catch (error) {
       toast.error(error?.response?.data?.message || "Could not analyze the resume.");
     } finally {
@@ -33,19 +25,37 @@ const ResumeAnalyzer = () => {
     }
   };
 
+  const handleFile = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) return toast.error("File must be smaller than 5 MB.");
+    const data = new FormData();
+    data.append("file", file);
+    data.append("targetRole", targetRole);
+    run(data);
+  };
+
+  const analyze = () => run({ text, targetRole });
+  const analyzeProfileResume = () => run({ useProfileResume: true, targetRole });
+
   return (
-    <Page title="AI Resume Analyzer" subtitle="Paste your resume text to get a score, detected skills and specific improvements.">
+    <Page title="AI Resume Analyzer" subtitle="Upload your resume (PDF, DOCX or TXT) or paste the text to get a score, detected skills and specific improvements.">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card className="flex flex-col gap-4">
-          <Field label="Resume text" name="resume" as="textarea" rows={16} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste your resume here..." />
+          <Field label="Target role (optional)" name="targetRole" value={targetRole} onChange={(e) => setTargetRole(e.target.value)} placeholder="e.g. MERN Stack Developer" />
+          <Field label="Resume text" name="resume" as="textarea" rows={14} value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste your resume here, or upload a file below..." />
           <div className="flex gap-3 flex-wrap">
             <Button onClick={analyze} disabled={loading || !text.trim()} className={btnPrimary}>
               {loading ? "Analyzing..." : "Analyze Resume"}
             </Button>
-            <label className={`${btnGhost} inline-flex items-center justify-center text-sm`}>
-              Upload .txt
-              <input type="file" accept=".txt" hidden onChange={handleFile} />
+            <label className={`${btnGhost} inline-flex items-center justify-center text-sm ${loading ? "pointer-events-none opacity-60" : ""}`}>
+              Upload PDF / DOCX
+              <input type="file" accept=".pdf,.docx,.txt" hidden onChange={handleFile} />
             </label>
+            <Button onClick={analyzeProfileResume} disabled={loading} className={btnGhost}>
+              Use my profile resume
+            </Button>
           </div>
         </Card>
 
@@ -64,6 +74,13 @@ const ResumeAnalyzer = () => {
                   <p>{result.stats.numbers} numbers, {result.stats.actionVerbs} action verbs</p>
                 </div>
               </Card>
+
+              {result.summary && (
+                <Card>
+                  <h3 className="text-lg font-semibold text-fg mb-2">AI summary</h3>
+                  <p className="text-sm text-muted">{result.summary}</p>
+                </Card>
+              )}
 
               <Card>
                 <h3 className="text-lg font-semibold text-fg mb-3">Detected skills</h3>

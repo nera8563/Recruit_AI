@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { useConversation } from "@11labs/react";
+import { toast } from "sonner";
 import api from "../api/axios";
 import FeedbackDisplay from "./FeedbackDisplay";
 
@@ -16,6 +17,8 @@ const Agent = ({ userName }) => {
   const [showFeedback, setShowFeedback] = useState(false);
   const [feedbackResult, setFeedbackResult] = useState(null);
   const [loading, setLoading] = useState(false);
+  // transcript kept when evaluation failed, so the interview is never lost and can be retried
+  const [pendingHistory, setPendingHistory] = useState(null);
 
   const conversation = useConversation({
     onConnect: () => console.log("✅ Connected to ElevenLabs agent"),
@@ -35,6 +38,7 @@ const Agent = ({ userName }) => {
     },
     onError: (error) => {
       console.error("❌ Error from ElevenLabs:", error);
+      toast.error("The voice connection had a problem. If it keeps happening, end the call and try again.");
     },
   });
 
@@ -45,6 +49,7 @@ const Agent = ({ userName }) => {
       await navigator.mediaDevices.getUserMedia({ audio: true });
 
       setConversationHistory([]);
+      setPendingHistory(null);
       setCallStatus(CallStatus.ACTIVE);
       setShowFeedback(false);
       setFeedbackResult(null);
@@ -57,37 +62,44 @@ const Agent = ({ userName }) => {
     } catch (error) {
       console.error("🚫 Failed to start conversation:", error);
       setCallStatus(CallStatus.INACTIVE);
+      toast.error(
+        error?.name === "NotAllowedError"
+          ? "Microphone access was blocked. Allow the microphone in your browser and try again."
+          : "Could not start the interview. Check your microphone and internet connection, then try again."
+      );
     }
   }, [conversation]);
 
-  const handleEndCall = useCallback(async () => {
+  const evaluate = useCallback(async (history) => {
+    setLoading(true);
     try {
-      setLoading(true);
-      await conversation.endSession();
-      setCallStatus(CallStatus.INACTIVE);
-
-      let historyToEvaluate = conversationHistory;
-      if (conversationHistory.length === 0) {
-        historyToEvaluate = [
-          {
-            role: "user",
-            content: "No conversation captured.",
-            timestamp: new Date().toISOString(),
-          },
-        ];
-      }
-
-      const res = await api.post("/ai/evaluate", { conversation: historyToEvaluate });
-      const evaluationJSON = res.data.evaluation;
-
-      setFeedbackResult(evaluationJSON);
+      const res = await api.post("/ai/evaluate", { conversation: history });
+      setPendingHistory(null);
+      setFeedbackResult(res.data.evaluation);
       setShowFeedback(true);
     } catch (error) {
-      console.error("Error ending call or evaluating:", error);
+      console.error("Error evaluating interview:", error);
+      setPendingHistory(history); // keep the transcript so "Try again" can re-send it
+      toast.error(error?.response?.data?.message || "We could not evaluate your interview. Your answers are saved here, so you can try again.");
     } finally {
       setLoading(false);
     }
-  }, [conversation, conversationHistory]);
+  }, []);
+
+  const handleEndCall = useCallback(async () => {
+    try {
+      await conversation.endSession();
+    } catch (error) {
+      console.error("Error ending session:", error); // the transcript is still evaluated below
+    }
+    setCallStatus(CallStatus.INACTIVE);
+
+    if (conversationHistory.filter((m) => m.role === "user").length === 0) {
+      toast.info("No answers were captured, so there is nothing to evaluate. Check your microphone and try again.");
+      return;
+    }
+    await evaluate(conversationHistory);
+  }, [conversation, conversationHistory, evaluate]);
 
   if (showFeedback && feedbackResult) {
     return (
@@ -99,6 +111,7 @@ const Agent = ({ userName }) => {
           setShowFeedback(false);
           setCallStatus(CallStatus.INACTIVE);
           setConversationHistory([]);
+          setPendingHistory(null);
         }}
       />
     );
@@ -141,6 +154,19 @@ const Agent = ({ userName }) => {
           </h3>
         </div>
       </div>
+
+      {pendingHistory && callStatus === CallStatus.INACTIVE && (
+        <div className="w-full max-w-xl rounded-xl border border-yellow-500/40 p-4 text-sm text-yellow-700 dark:text-yellow-300 flex items-center justify-between gap-4 flex-wrap">
+          <span>Your last interview was not evaluated. Your answers are still here.</span>
+          <button
+            onClick={() => evaluate(pendingHistory)}
+            disabled={loading}
+            className="px-4 py-2 rounded-full bg-brand text-white font-semibold cursor-pointer disabled:opacity-60"
+          >
+            Try again
+          </button>
+        </div>
+      )}
 
       <div className="w-full flex justify-center mt-4">
         {callStatus !== CallStatus.ACTIVE ? (

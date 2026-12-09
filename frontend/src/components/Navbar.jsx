@@ -17,6 +17,7 @@ const NAV = {
       children: [
         { to: "/resume-analyzer", label: "Resume Analyzer" },
         { to: "/career-suggestions", label: "Career Suggestions" },
+        { to: "/interview-questions", label: "Interview Questions" },
         { to: "/interview", label: "Practice Interview" },
       ],
     },

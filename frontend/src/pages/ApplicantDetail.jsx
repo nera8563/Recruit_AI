@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import api from "../api/axios";
+import api, { downloadFile, errorMessage } from "../api/axios";
 import { Button } from "../components/Button";
 import ScheduleInterviewModal from "../components/ScheduleInterviewModal";
 import StatusBadge from "../components/StatusBadge";
-import { Card, Chip, Spinner, btnGhost, btnPrimary, downloadDataUrl } from "../components/ui";
+import { Card, Chip, Spinner, btnGhost, btnPrimary } from "../components/ui";
 
 const actions = [
   { label: "Under Review", status: "Under Review", cls: "!bg-yellow-600 hover:!bg-yellow-700" },
@@ -27,6 +27,13 @@ const ApplicantDetail = () => {
       const res = await api.get(`/recruiter/applicants/${id}`);
       setApplicant(res.data.applicant);
       setJob(res.data.job);
+      // Opening the profile marks a fresh application "Under Review" (an explicit call: GET requests never change data)
+      if (res.data.applicant.status === "Applied") {
+        api
+          .post(`/recruiter/applicants/${id}/opened`)
+          .then((r) => setApplicant((prev) => (prev ? { ...prev, status: r.data.status } : prev)))
+          .catch(() => {});
+      }
     } catch {
       setApplicant(null);
     } finally {
@@ -51,9 +58,13 @@ const ApplicantDetail = () => {
     }
   };
 
-  const handleDownload = () => {
-    if (applicant.resume?.dataUrl) return downloadDataUrl(applicant.resume.dataUrl, applicant.resume.name);
-    toast.info("This demo applicant has no resume file. Real students' resumes download here.");
+  const handleDownload = async () => {
+    if (!applicant.resume) return toast.info("This student has not uploaded a resume yet.");
+    try {
+      await downloadFile(`/recruiter/applicants/${id}/resume`, applicant.resume.name);
+    } catch (error) {
+      toast.error(await errorMessage(error, "Could not download the resume."));
+    }
   };
 
   if (loading) return <Spinner />;

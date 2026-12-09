@@ -23,6 +23,7 @@ const FeedbackDisplay = ({ feedback, userName, onRetry }) => {
   useEffect(() => {
     if (savedRef.current) return;
     savedRef.current = true;
+    if (feedback.empty) return; // nothing was captured: do not pollute the history with a 0/100 record
 
     const saveToDB = async () => {
       try {
@@ -53,6 +54,12 @@ const FeedbackDisplay = ({ feedback, userName, onRetry }) => {
       <p className="text-lg text-muted mt-2 text-center">
         Detected Role: <span className="text-fg font-semibold">{feedback.role}</span>
       </p>
+
+      {feedback.empty && (
+        <p className="text-sm text-yellow-700 dark:text-yellow-300 text-center">
+          No answers were captured in this interview, so it was not saved. Check your microphone and try again.
+        </p>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 w-full">
         <FeedbackItem

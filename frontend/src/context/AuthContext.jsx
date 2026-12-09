@@ -22,8 +22,8 @@ export const AuthProvider = ({ children }) => {
     fetchCurrentUser();
   }, [fetchCurrentUser]);
 
-  const signIn = async (email, password) => {
-    const res = await api.post("/auth/signin", { email, password });
+  const signIn = async (email, password, role) => {
+    const res = await api.post("/auth/signin", { email, password, role });
     await fetchCurrentUser();
     return res.data;
   };

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import api from "../api/axios";
 import { Button } from "../components/Button";
@@ -7,6 +8,7 @@ import { Card, Empty, Page, Spinner, btnGhost, timeAgo } from "../components/ui"
 const dot = { success: "bg-green-400", warning: "bg-yellow-400", info: "bg-blue-400" };
 
 const Notifications = () => {
+  const navigate = useNavigate();
   const [items, setItems] = useState(null);
   const [prefs, setPrefs] = useState({ email: true });
 
@@ -24,6 +26,16 @@ const Notifications = () => {
     if (n.read) return;
     await api.post(`/notifications/${n.id}/read`);
     setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
+  };
+
+  // Tapping a notification marks it read and opens the page it is about.
+  const open = async (n) => {
+    try {
+      await markRead(n);
+    } catch {
+      /* opening the page matters more than the read flag */
+    }
+    if (typeof n.link === "string" && n.link.startsWith("/") && !n.link.startsWith("//")) navigate(n.link);
   };
 
   const markAll = async () => {
@@ -72,7 +84,13 @@ const Notifications = () => {
         <div className="flex flex-col gap-3">
           {items.map((n) => (
             <Card key={n.id} className={`!p-4 flex items-start gap-4 cursor-pointer ${n.read ? "opacity-60" : ""}`}>
-              <span onClick={() => markRead(n)} className="flex items-start gap-4 flex-1">
+              <span
+                onClick={() => open(n)}
+                role="link"
+                tabIndex={0}
+                onKeyDown={(e) => e.key === "Enter" && open(n)}
+                className="flex items-start gap-4 flex-1"
+              >
                 <span className={`mt-2 size-2.5 rounded-full shrink-0 ${n.read ? "bg-line-2" : dot[n.type] || dot.info}`} />
                 <span>
                   <span className="block text-fg font-medium">{n.title}</span>

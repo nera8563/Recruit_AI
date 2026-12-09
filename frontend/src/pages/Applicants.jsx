@@ -50,7 +50,7 @@ const Applicants = () => {
   }
 
   const count = (f) => (f === "All" ? applicants.length : applicants.filter((a) => a.status === f).length);
-  const visible = (filter === "All" ? applicants : applicants.filter((a) => a.status === filter)).sort(
+  const visible = [...(filter === "All" ? applicants : applicants.filter((a) => a.status === filter))].sort(
     (a, b) => b.matchScore - a.matchScore
   );
 

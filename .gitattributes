@@ -1,0 +1,8 @@
+# Keep line endings consistent (the project mixed CRLF and LF, which made ~60 files show as "modified").
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.pdf binary

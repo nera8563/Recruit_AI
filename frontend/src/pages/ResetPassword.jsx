@@ -16,7 +16,7 @@ const ResetPassword = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (form.password.length < 6) return toast.error("Password must be at least 6 characters long");
+    if (form.password.length < 8) return toast.error("Password must be at least 8 characters long");
     if (form.password !== form.confirm) return toast.error("Passwords do not match");
     setLoading(true);
     try {

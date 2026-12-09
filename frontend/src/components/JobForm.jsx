@@ -29,7 +29,6 @@ const JobForm = ({ initial = blank, submitLabel, onSubmit, showStatus = false })
     try {
       await onSubmit({
         title: form.title,
-        company: form.company,
         location: form.location,
         type: form.type,
         salary: form.salary,
@@ -49,7 +48,7 @@ const JobForm = ({ initial = blank, submitLabel, onSubmit, showStatus = false })
     <form onSubmit={handleSubmit}>
       <Card className="flex flex-col gap-5">
         <Field label="Job title" name="title" value={form.title} onChange={handleChange} required />
-        <Field label="Company" name="company" value={form.company} onChange={handleChange} required />
+        <Field label="Company (taken from your Company Profile)" name="company" value={form.company} disabled readOnly />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <Field label="Location" name="location" value={form.location} onChange={handleChange} required />
           <Field label="Job type" name="type" as="select" options={["Full-time", "Internship", "Part-time", "Contract"]} value={form.type} onChange={handleChange} />

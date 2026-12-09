@@ -24,7 +24,7 @@ const RecruiterDashboard = () => {
       {s.verified === false && (
         <Card className="mb-6 !border-yellow-500/40">
           <p className="text-yellow-700 dark:text-yellow-300 text-sm">
-            Your account is waiting for admin verification. You can post jobs, but a verified badge builds trust with students.
+            Your account is waiting for admin verification. You can complete your company profile now, and post jobs as soon as an admin verifies you.
           </p>
         </Card>
       )}

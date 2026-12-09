@@ -19,8 +19,8 @@ const StudentInterviews = () => {
       ) : (
         <div className="flex flex-col gap-4">
           {items.map((i) => (
-            <Card key={i.id} className="flex justify-between gap-4 flex-wrap">
-              <div>
+            <Card key={i.id} className="flex justify-between items-start gap-4 flex-wrap">
+              <div className="min-w-0">
                 <h2 className="text-lg font-semibold text-fg">{i.jobTitle}</h2>
                 <p className="text-sm text-muted">{i.company}, with {i.recruiterName}</p>
                 <p className="text-sm text-fg mt-3">{i.date} at {i.time}, {i.mode}</p>
@@ -33,7 +33,9 @@ const StudentInterviews = () => {
                 </p>
                 {i.notes && <p className="text-sm text-muted mt-2">Note: {i.notes}</p>}
               </div>
-              <StatusBadge status={i.status} />
+              <div className="self-start shrink-0">
+                <StatusBadge status={i.status} />
+              </div>
             </Card>
           ))}
         </div>

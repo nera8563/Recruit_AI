@@ -4,7 +4,12 @@ import api from "../api/axios";
 import { Button } from "./Button";
 import { Field, Modal, btnGhost, btnPrimary } from "./ui";
 
-const todayStr = () => new Date().toISOString().slice(0, 10);
+// local calendar date (toISOString() is UTC and shows the wrong day for part of every day in India)
+const todayStr = () => {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
 const blank = { date: "", time: "", mode: "Online", link: "", notes: "" };
 
 const ScheduleInterviewModal = ({ open, onClose, applicant, onScheduled }) => {

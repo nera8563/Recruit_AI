@@ -6,7 +6,14 @@ import ThemeToggle from "../components/ThemeToggle";
 import InputBox from "../components/InputBox";
 import { useAuth } from "../context/AuthContext";
 
+const ROLES = [
+  { key: "student", label: "Student" },
+  { key: "admin", label: "Admin" },
+  { key: "recruiter", label: "Recruiter" },
+];
+
 export default function SignIn() {
+  const [role, setRole] = useState("student");
   const [form, setForm] = useState({ email: "", password: "" });
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -22,7 +29,7 @@ export default function SignIn() {
   const clickSignIn = async () => {
     try {
       setIsLoading(true);
-      await signIn(form.email, form.password);
+      await signIn(form.email, form.password, role);
       toast.success("Signed in successfully.");
       navigate("/");
     } catch (error) {
@@ -40,10 +47,33 @@ export default function SignIn() {
     clickSignIn();
   };
 
+  const roleLabel = ROLES.find((r) => r.key === role).label;
+
   return (
     <div className="relative min-h-screen bg-canvas text-fg flex items-center justify-center px-4 sm:px-6 py-16 font-inter">
       <ThemeToggle className="absolute top-4 right-4" />
       <div className="w-full max-w-lg bg-surface rounded-3xl shadow-xl p-6 sm:p-10 border border-line">
+        <div
+          role="tablist"
+          aria-label="Sign in as"
+          className="grid grid-cols-3 gap-1 p-1 mb-8 rounded-full bg-canvas border border-line"
+        >
+          {ROLES.map((r) => (
+            <button
+              key={r.key}
+              type="button"
+              role="tab"
+              aria-selected={role === r.key}
+              onClick={() => setRole(r.key)}
+              className={`py-2 rounded-full text-sm font-semibold transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand ${
+                role === r.key ? "bg-brand text-on-brand" : "text-muted hover:text-fg"
+              }`}
+            >
+              {r.label}
+            </button>
+          ))}
+        </div>
+
         <h1 className="text-3xl sm:text-4xl font-bold mb-3 text-center text-fg tracking-tight">
           RecruitAI
         </h1>
@@ -96,17 +126,19 @@ export default function SignIn() {
             {isLoading ? (
               <div className="w-5 h-5 border-2 border-t-transparent border-blue-600 rounded-full animate-spin" />
             ) : (
-              "Sign In"
+              `Sign In as ${roleLabel}`
             )}
           </button>
         </form>
 
-        <p className="text-center mt-8 text-sm text-muted">
-          Don't have an account?{" "}
-          <Link to="/sign-up" className="text-fg font-semibold">
-            Create Now
-          </Link>
-        </p>
+        {role !== "admin" && (
+          <p className="text-center mt-8 text-sm text-muted">
+            Don't have an account?{" "}
+            <Link to="/sign-up" className="text-fg font-semibold">
+              Create Now
+            </Link>
+          </p>
+        )}
       </div>
     </div>
   );
